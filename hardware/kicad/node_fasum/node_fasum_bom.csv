@@ -1,0 +1,23 @@
+Ref,Value,Footprint,Qty,Description
+PSU1,HLK-5M05_5V_5W,Converter_ACDC_HiLink_HLK-5M05,1,Isolated AC-DC Converter 220V to 5V 1A (5W) + Milling Slot 3mm di bawah modul
+F1,FUSE_10A_250VAC,Fuseholder_5x20mm_10A,1,Fuse Kaca 10A 250VAC Slow-Blow + PCB Holder + Cover (Proteksi Beban 2200W, Jalur 5.0mm Exposed Solder Mask)
+F2,FUSE_1A_PSU,Fuseholder_5x20mm_1A,1,Fuse Kaca/TR5 1A 250VAC Slow-Blow (Proteksi Khusus Modul HLK-5M05 & PZEM, Jalur 2.5mm)
+F3,PTC_750mA,Fuse_PTC_Resettable_750mA,1,PTC Resettable Polyfuse 750mA 16V (Proteksi Jalur DC 5V)
+RV1,MOV_10D471K,MOV_10D471K,1,Metal Oxide Varistor 10D471K 470V (Penangkal Lonjakan/Petir, Jalur 2.5mm)
+NTC1,NTC_5D-9,NTC_5D-9_Radial,1,NTC Thermistor 5D-9 5 Ohm (Penahan Inrush Current, Jalur 2.0mm)
+D_OR1,1N5819,D_DO-41_1N5819,1,Schottky Diode 1N5819 1A 40V (Proteksi Arus Balik saat Colok USB)
+C1,470uF_16V,CP_Radial_D8.0mm_P3.50mm,1,Kapasitor Elko 470uF 16V Low-ESR
+K1,RELAY_5V_16A,Relay_SPDT_16A_250VAC,1,Relay 5V DC Kontak 16A 250VAC (Omron G5LE-1 16A / SRD-16A) + Milling Slot 3mm di bawah koil-kontak
+J_RELAY_EXT,EXT_RELAY_MOD,PinHeader_1x03_P2.54mm_RelayExt,1,(Opsional) Header 3-Pin (IN=GPIO25, GND, VCC=5V) untuk Modul Relay Eksternal 30A
+D1,1N4007,D_DO-41_1N4007,1,Dioda Flyback 1N4007 Paralel Koil Relay
+Q1,2N2222,TO-92_2N2222,1,Transistor NPN 2N2222 / S8050 Driver Relay
+R1,1k,R_Axial_P7.62mm,1,Resistor Basis Relay 1k Ohm 1/4W
+R_PZ1,1k,R_Axial_P7.62mm,1,Resistor Pembagi Tegangan TX PZEM 1k Ohm
+R_PZ2,2k,R_Axial_P7.62mm,1,Resistor Pembagi Tegangan TX PZEM 2k Ohm
+C_RF1,100nF_3V3,C_Disc_P5.08mm,1,Kapasitor Keramik Decoupling 3.3V RC522
+U1,ESP32_NODE_FASUM,ESP32_DevKit_V1_30Pin,1,ESP32 DevKit V1 30-Pin + 2x15 Pin Female Header Socket
+J_RC522,RC522_RFID_VSPI,PinHeader_1x08_P2.54mm,1,Female/Male Header 8-Pin 2.54mm untuk Modul RC522
+J_PZEM_TTL,PZEM_UART2_TTL,PinHeader_1x04_P2.54mm,1,Header 4-Pin 2.54mm untuk Sisi TTL PZEM-004T v3
+J_AC_IN,AC_220V_IN,TerminalBlock_2Pin_7.62mm_HV,1,Terminal Block Heavy-Duty 2-Pin Pitch 7.62mm 20A/300V (Input PLN 220V, Clearance >=2.5mm)
+J_AC_LOAD,LOAD_OUT_2200W,TerminalBlock_2Pin_7.62mm_HV,1,Terminal Block Heavy-Duty 2-Pin Pitch 7.62mm 20A/300V (Output Stopkontak Fasum 2200W)
+J_PZEM_AC,PZEM_AC_SENSE,TerminalBlock_2Pin_7.62mm_HV,1,Terminal Block Heavy-Duty 2-Pin Pitch 7.62mm 20A/300V (Sense Tegangan 220V PZEM)

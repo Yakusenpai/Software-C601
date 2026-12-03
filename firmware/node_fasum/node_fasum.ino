@@ -37,6 +37,10 @@ unsigned long tMulai = 0, lastActive = 0, lastPzemOk = 0, pzemHoldUntil = 0, rfi
 unsigned long nextSend = 0, nextHeartbeat = 0, nextRfidCheck = 0, nextTapPoll = 0, tapLockUntil = 0, nextRetry = 0;
 bool rfidReinitPending = false;
 
+// diagnostik ESP-NOW
+volatile uint32_t dbgTxOk = 0, dbgTxFail = 0; uint32_t dbgRxAck = 0, dbgRxCache = 0, dbgRxAsing = 0;
+unsigned long nextDbg = 0;
+
 // waktu dari master (epoch dikirim lewat ACK)
 bool epochOk = false; uint32_t epochBase = 0;
 uint32_t tsNow() { return epochOk ? epochBase + millis() / 1000 : 0; }
@@ -97,6 +101,13 @@ PktData buat(uint8_t kej, uint8_t alasan) {
   p.boot = bootNo; p.seq = ++seqNo; p.ts = tsNow(); p.cacheVer = cacheVerNode;
   p.v = vNow; p.a = aNow; p.w = wNow; p.kwhSesi = kwhSesi;
   return p;
+}
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+void onSent(const esp_now_send_info_t*, esp_now_send_status_t st) {
+#else
+void onSent(const uint8_t*, esp_now_send_status_t st) {
+#endif
+  if (st == ESP_NOW_SEND_SUCCESS) dbgTxOk++; else dbgTxFail++;     // "SUCCESS" = master mengakui di lapisan radio
 }
 void kirim(const PktData& p) { esp_now_send(MASTER_MAC, (const uint8_t*)&p, sizeof p); }
 
@@ -167,13 +178,14 @@ void onRecv(const uint8_t* mac, const uint8_t* d, int len) {
 void prosesRx() {
   RxItem it;
   while (xQueueReceive(rxQ, &it, 0) == pdTRUE) {
-    if (memcmp(it.mac, MASTER_MAC, 6) != 0 || it.data[0] != PROTO_VER) continue;
+    if (memcmp(it.mac, MASTER_MAC, 6) != 0 || it.data[0] != PROTO_VER) { dbgRxAsing++; continue; }
     if (it.data[1] == T_ACK && it.len == sizeof(PktAck)) {
       PktAck a; memcpy(&a, it.data, sizeof a);
       if (a.epoch > 1700000000UL) { epochBase = a.epoch - millis() / 1000; epochOk = true; }
+      dbgRxAck++;
       hapusCrit(a.boot, a.seq);
     } else if (it.data[1] == T_CACHE && it.len == sizeof(PktCache)) {
-      PktCache c; memcpy(&c, it.data, sizeof c); terimaCache(c);
+      PktCache c; memcpy(&c, it.data, sizeof c); dbgRxCache++; terimaCache(c);
     }
   }
 }
@@ -289,6 +301,13 @@ void setup() {
   if (ESPNOW_ENCRYPT) memcpy(peer.lmk, ESPNOW_LMK_STR, 16);
   if (esp_now_add_peer(&peer) != ESP_OK) Serial.println("[ESP-NOW] gagal menambah peer master");
   esp_now_register_recv_cb(onRecv);
+  esp_now_register_send_cb(onSent);
+
+  uint8_t self[6]; esp_wifi_get_mac(WIFI_IF_STA, self);
+  Serial.printf("[MAC] node ini (isi ke NODE_MAC[%d]): %02X:%02X:%02X:%02X:%02X:%02X\n", FASUM_NO - 1, self[0], self[1], self[2], self[3], self[4], self[5]);
+  bool mk = true; for (int i = 0; i < 6; i++) if (MASTER_MAC[i]) mk = false;
+  if (mk) Serial.println("[CONFIG] !!! MASTER_MAC masih 00:00:00:00:00:00. Isi dengan MAC master (lihat [MAC] di Serial master).");
+  if (FASUM_NO < 1 || FASUM_NO > JML_NODE) Serial.println("[CONFIG] !!! FASUM_ID harus fasum1..fasum4");
 
   nextHeartbeat = millis() + 500;                           // segera sinkron waktu & daftar kartu
   Serial.printf("Node %s siap (boot #%lu, %d kartu, antrean %u)\n", FASUM_ID, (unsigned long)bootNo, nCards, nCrit);
@@ -312,6 +331,12 @@ void loop() {
     kirim(buat(K_HEARTBEAT, 0));
   }
 
+  if (LEWAT(nextDbg)) {                                     // ringkasan tiap 15 dtk
+    nextDbg = millis() + 15000UL;
+    Serial.printf("[ESPNOW] tx_ok=%lu tx_gagal=%lu ack=%lu cache=%lu asing=%lu antrean=%u waktu=%s\n",
+      (unsigned long)dbgTxOk, (unsigned long)dbgTxFail, (unsigned long)dbgRxAck, (unsigned long)dbgRxCache, (unsigned long)dbgRxAsing, nCrit, epochOk ? "ok" : "belum");
+    if (dbgTxFail && !dbgTxOk) Serial.println("[ESPNOW] semua kiriman gagal: cek MASTER_MAC, channel router/ESPNOW_CHANNEL, PMK/LMK, atau master mati");
+  }
   if (nCrit && LEWAT(nextRetry)) { nextRetry = millis() + RETRY_MS; kirim(crit[0]); }
   pulihkanSesi();
 }

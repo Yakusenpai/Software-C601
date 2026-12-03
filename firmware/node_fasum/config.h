@@ -5,26 +5,26 @@
 #pragma once
 
 // ---------------------- WiFi (HANYA dipakai master) ------------------
-#define WIFI_SSID      "NamaWiFiKos"
-#define WIFI_PASS      "PasswordWiFi"
+#define WIFI_SSID      "ANE"
+#define WIFI_PASS      "kepalacharger"
 
 // ---------------------- Server dashboard (Node.js) -------------------
 // IP laptop/PC/VPS yang menjalankan dashboard (cek dengan ipconfig), port 3000.
-#define SERVER_URL     "http://192.168.1.50:3000"
+#define SERVER_URL     "http://10.157.241.229:3000"
 #define DEVICE_KEY     "ganti-kunci-rahasia-ini"      // sama dengan DEVICE_KEY di server
 
 // ---------------------------- ESP-NOW --------------------------------
 // WAJIB: channel router DIKUNCI ke angka ini (bukan Auto) di pengaturan router.
-#define ESPNOW_CHANNEL 6
+#define ESPNOW_CHANNEL 11
 #define ESPNOW_ENCRYPT 1                              // 1 = terenkripsi (disarankan). 0 hanya untuk uji awal
 #define ESPNOW_PMK_STR "PMK-kos-ganti-16"             // TEPAT 16 karakter, ganti
 #define ESPNOW_LMK_STR "LMK-kos-ganti-16"             // TEPAT 16 karakter, ganti
 
 // MAC address (cetak dengan mac_finder.ino). Format {0xAA,0xBB,...}
-static const uint8_t MASTER_MAC[6] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+static const uint8_t MASTER_MAC[6] = {0x20, 0x50, 0x0D, 0xCC, 0x01, 0x84};
 #define JML_NODE 4
 static const uint8_t NODE_MAC[JML_NODE][6] = {        // indeks 0..3 = fasum1..fasum4
-  {0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
+  {0x8C, 0x94, 0xDF, 0x6A, 0x3C, 0x54},
   {0x00, 0x00, 0x00, 0x00, 0x00, 0x00},               // semua 0 = belum dipakai
   {0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
   {0x00, 0x00, 0x00, 0x00, 0x00, 0x00},

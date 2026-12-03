@@ -1,0 +1,262 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "a4b5873c-7907-52d1-9bd0-e0aebc61f539")
+	(paper "A4")
+	(title_block
+		(title "Kost Dashboard v2 - Node Fasum (220V to 5V + Triple Fuse)")
+		(date "2026-10-19")
+		(rev "v2.0")
+		(company "Capstone Kost Dashboard")
+	)
+	(lib_symbols)
+	(text "   - J_AC_IN Pin 1 (AC_L_IN) --> F2 (Fuse 1A/250VAC Slow-Blow) --> NTC1 (5D-9) --> PSU1 HLK-5M05 Pin 1 (AC-L)"
+		(exclude_from_sim no)
+		(at 25.4 83 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "08db9c89-fc29-55f0-93d3-a619b507f5cc")
+	)
+	(text "4. KONEKSI PIN ESP32 NODE (Sesuai firmware/config.h):"
+		(exclude_from_sim no)
+		(at 25.4 131 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "0963d4a0-1883-5440-9e22-1ed133251f5f")
+	)
+	(text "========================================================================="
+		(exclude_from_sim no)
+		(at 25.4 41 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "179ad5e6-c7dd-55e0-8ccf-c4bf437bb6d2")
+	)
+	(text ""
+		(exclude_from_sim no)
+		(at 25.4 71 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "244a405b-cc70-5c1a-be4a-0ea3faf638b6")
+	)
+	(text ""
+		(exclude_from_sim no)
+		(at 25.4 125 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "2888095d-2880-56a6-81a5-23eef5df6d42")
+	)
+	(text "   - RELAY DRIVER: GPIO25 --> R1(1k) --> Q1(2N2222 Base), Q1 Collector + D1(1N4007 Flyback) --> K1 Relay Coil (-)"
+		(exclude_from_sim no)
+		(at 25.4 149 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "36b1d86d-3ef2-5db0-b4bc-82cbf31c1e7f")
+	)
+	(text "   - RC522 VSPI (WAJIB 3.3V): SS=GPIO5, RST=GPIO22, SCK=GPIO18, MISO=GPIO19, MOSI=GPIO23, VCC=3V3 (+C_RF1 100nF)"
+		(exclude_from_sim no)
+		(at 25.4 137 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "451661b2-78d7-5748-8f85-95a78c55d025")
+	)
+	(text "   - PZEM-004T UART2: PZEM_RX=GPIO16, PZEM_TX --> Divider R_PZ1(1k)+R_PZ2(2k) --> GPIO17"
+		(exclude_from_sim no)
+		(at 25.4 143 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "4a319f6c-2c45-5332-bdd9-253ad706722e")
+	)
+	(text "Buka file 'node_fasum.kicad_pcb' di KiCad PCB Editor (Pcbnew) untuk melihat & mengedit layout PCB lengkap."
+		(exclude_from_sim no)
+		(at 25.4 161 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "52face45-a242-51c1-8e0f-09b3a2274e37")
+	)
+	(text "3. JALUR OUTPUT 5V DC & PROTEKSI POLYFUSE:"
+		(exclude_from_sim no)
+		(at 25.4 107 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "530a6a6b-9ab7-547f-b8db-1f448c6699c2")
+	)
+	(text "2. JALUR CONVERTER 220V AC KE 5V DC + PROTEKSI SURGE:"
+		(exclude_from_sim no)
+		(at 25.4 77 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "5bcc80cc-61f1-56e3-ade7-b3f8c8a9f304")
+	)
+	(text "   - J_AC_IN Pin 1 (AC_L_IN) --> F1 (Fuse 10A/250VAC) --> K1 Relay Pin 3 (COM)"
+		(exclude_from_sim no)
+		(at 25.4 53 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "8556faf7-a112-5678-a2fd-4ce768e74d14")
+	)
+	(text "   - J_AC_IN Pin 2 (AC_N) --> J_AC_LOAD Pin 2 (AC_N) & J_PZEM_AC Pin 2 (AC_N)"
+		(exclude_from_sim no)
+		(at 25.4 65 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "882a79d1-f4c4-51f8-bedd-a03f09abd046")
+	)
+	(text "   - PSU1 HLK-5M05 Pin 4 (+5V_RAW) --> F3 (PTC Resettable Fuse 750mA) --> D_OR1 (1N5819 Anode)"
+		(exclude_from_sim no)
+		(at 25.4 113 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "a77cb88a-dfd0-5dd0-a137-4f3e1b86e45c")
+	)
+	(text "   - RV1 (MOV 10D471K) dipasang PARALEL antara output NTC1 (AC_L_PSU_FILT) dan AC_N"
+		(exclude_from_sim no)
+		(at 25.4 89 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "a9c7efac-c073-56c9-b041-a0d708d70935")
+	)
+	(text "   - Cabang setelah F2 (AC_L_PSU_FUSED) --> J_PZEM_AC Pin 1 (Tegangan Sense PZEM ikut terproteksi F2 1A)"
+		(exclude_from_sim no)
+		(at 25.4 95 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "dce6499f-1ad0-5695-8f11-f62df2a82eb7")
+	)
+	(text "   - K1 Relay Pin 4 (NO) --> Lewati Lubang CT PZEM-004T --> J_AC_LOAD Pin 1 (AC_L_OUT)"
+		(exclude_from_sim no)
+		(at 25.4 59 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "e29e9c2f-5a48-5b9a-b830-9d625397832c")
+	)
+	(text "   - D_OR1 Cathode (5V_SYS) --> C1 (470uF/16V Low-ESR) --> ESP32 VIN (Pin 16), J_PZEM_TTL Pin 1, Relay Coil (+)"
+		(exclude_from_sim no)
+		(at 25.4 119 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "e62a59d4-7c51-5378-8ecd-8356ea2b9054")
+	)
+	(text "SKEMATIK & DAFTAR JALUR (NETLIST) - NODE FASUM (kost-dashboard-v2-fixed)"
+		(exclude_from_sim no)
+		(at 25.4 35 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "ee926d4b-f592-526c-b9ca-1f47959e3dc8")
+	)
+	(text ""
+		(exclude_from_sim no)
+		(at 25.4 101 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "f159da73-8a97-5235-a460-4a636e7c789f")
+	)
+	(text ""
+		(exclude_from_sim no)
+		(at 25.4 155 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "f88a09e1-ee7a-5b66-9a5a-7048b6fdec77")
+	)
+	(text "1. JALUR BEBAN AC 220V (Max 2200W / 10A sesuai config.h):"
+		(exclude_from_sim no)
+		(at 25.4 47 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
+		(uuid "ff7b1ed9-6964-59b3-8ff2-264360203272")
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

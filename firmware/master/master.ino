@@ -37,6 +37,10 @@ uint32_t cursor = 0;                       // posisi byte di /queue.log yang sud
 unsigned long nextUpload = 0, nextCards = 0, lastPull = 0, uploadBackoff = 0, wifiRetryAt = 0, nextStat = 0;
 bool wifiWas = false;
 
+// diagnostik ESP-NOW (diisi dari callback, dicetak di loop)
+volatile uint32_t dbgRx = 0, dbgDropLen = 0, dbgTxOk = 0, dbgTxFail = 0;
+uint32_t dbgMacBad = 0; unsigned long nextMacLog = 0;
+
 // ============================== Utilitas =============================
 int hexv(char c) { if (c >= '0' && c <= '9') return c - '0'; if (c >= 'A' && c <= 'F') return c - 'A' + 10; if (c >= 'a' && c <= 'f') return c - 'a' + 10; return -1; }
 int parseUid(const char* s, uint8_t* out) {          // "A1:B2:C3:D4" -> bytes, return panjang (0 = salah)
@@ -175,10 +179,22 @@ void onRecv(const esp_now_recv_info_t* info, const uint8_t* d, int len) { const 
 #else
 void onRecv(const uint8_t* mac, const uint8_t* d, int len) {
 #endif
-  if (len < 2 || len > (int)sizeof(RxItem::data)) return;
+  if (len < 2 || len > (int)sizeof(RxItem::data)) { dbgDropLen++; return; }
   RxItem it; memcpy(it.mac, mac, 6); it.len = len; memcpy(it.data, d, len);
+  dbgRx++;
   xQueueSend(rxQ, &it, 0);                                 // jangan menyentuh SD/WiFi di callback
 }
+
+// status pengiriman (ACK / daftar kartu): GAGAL berarti peer tidak ada / channel beda / MAC salah
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+void onSent(const esp_now_send_info_t*, esp_now_send_status_t st) {
+#else
+void onSent(const uint8_t*, esp_now_send_status_t st) {
+#endif
+  if (st == ESP_NOW_SEND_SUCCESS) dbgTxOk++; else dbgTxFail++;
+}
+
+bool macKosong(const uint8_t* m) { for (int i = 0; i < 6; i++) if (m[i]) return false; return true; }
 
 void kirimAck(const uint8_t* mac, uint32_t boot, uint32_t seq) {
   PktAck a = { PROTO_VER, T_ACK, boot, seq, epochNow() };
@@ -187,11 +203,19 @@ void kirimAck(const uint8_t* mac, uint32_t boot, uint32_t seq) {
 bool sudahAda(NodeState& n, uint32_t seq) { for (int i = 0; i < 16; i++) if (n.recent[i] == seq) return true; return false; }
 
 void prosesData(const RxItem& it) {
-  if (it.len != sizeof(PktData)) return;
+  if (it.len != sizeof(PktData)) { dbgDropLen++; return; }
   PktData p; memcpy(&p, it.data, sizeof p);
-  if (p.ver != PROTO_VER || p.type != T_DATA || p.fasum < 1 || p.fasum > JML_NODE) return;
+  if (p.ver != PROTO_VER || p.type != T_DATA || p.fasum < 1 || p.fasum > JML_NODE) { dbgDropLen++; return; }
   int f = p.fasum - 1;
-  if (memcmp(it.mac, NODE_MAC[f], 6) != 0) return;         // hanya terima dari MAC yang terdaftar
+  if (memcmp(it.mac, NODE_MAC[f], 6) != 0) {                // hanya terima dari MAC yang terdaftar
+    dbgMacBad++;
+    if (LEWAT(nextMacLog)) {                                // jangan banjiri Serial
+      nextMacLog = millis() + 5000;
+      Serial.printf("[ESP-NOW] DITOLAK: fasum%u mengirim dari %02X:%02X:%02X:%02X:%02X:%02X, tetapi NODE_MAC[%d] di config.h berbeda\n",
+        p.fasum, it.mac[0], it.mac[1], it.mac[2], it.mac[3], it.mac[4], it.mac[5], f);
+    }
+    return;
+  }
   NodeState& n = nodes[f];
   n.seen = true; n.lastSeen = millis(); n.reportedVer = p.cacheVer;
   if (p.boot != n.boot) { n.boot = p.boot; memset(n.recent, 0, sizeof n.recent); n.rIdx = 0; }
@@ -254,6 +278,9 @@ void jagaWiFi() {
   }
   if (c && !wifiWas) {
     Serial.print("[WiFi] tersambung, IP: "); Serial.println(WiFi.localIP());
+    if (WiFi.channel() != ESPNOW_CHANNEL)
+      Serial.printf("[WiFi] !!! router memakai channel %d, tetapi ESPNOW_CHANNEL=%d. Node tidak akan terdengar. Kunci router ke channel %d atau ubah ESPNOW_CHANNEL.\n",
+        WiFi.channel(), ESPNOW_CHANNEL, WiFi.channel());
     configTime(0, 0, "pool.ntp.org", "time.google.com");    // epoch UTC; server yang mengubah ke waktu lokal
     nextCards = 0;
   }
@@ -281,6 +308,14 @@ void setup() {
     if (esp_now_add_peer(&pr) != ESP_OK) Serial.printf("[ESP-NOW] gagal menambah peer fasum%d\n", f + 1);
   }
   esp_now_register_recv_cb(onRecv);
+  esp_now_register_send_cb(onSent);
+
+  Serial.print("[MAC] master (isi ke MASTER_MAC): "); Serial.println(WiFi.macAddress());
+  uint8_t self[6]; esp_wifi_get_mac(WIFI_IF_STA, self);
+  if (memcmp(self, MASTER_MAC, 6) != 0) Serial.println("[CONFIG] !!! MASTER_MAC di config.h TIDAK sama dengan MAC board ini. Node akan membuang semua ACK dari master.");
+  for (int f = 0; f < JML_NODE; f++) if (!macKosong(NODE_MAC[f]))
+    Serial.printf("[CONFIG] fasum%d diharapkan dari %02X:%02X:%02X:%02X:%02X:%02X\n", f + 1,
+      NODE_MAC[f][0], NODE_MAC[f][1], NODE_MAC[f][2], NODE_MAC[f][3], NODE_MAC[f][4], NODE_MAC[f][5]);
 
   WiFi.begin(WIFI_SSID, WIFI_PASS, ESPNOW_CHANNEL);
   wifiRetryAt = millis() + WIFI_COBA_ULANG_MS;
@@ -298,7 +333,8 @@ void loop() {
   if (LEWAT(nextStat)) {                                    // ringkasan tiap 30 dtk
     nextStat = millis() + 30000UL;
     int on = 0; for (int f = 0; f < JML_NODE; f++) if (nodes[f].seen && millis() - nodes[f].lastSeen < NODE_OFFLINE_MS) on++;
-    Serial.printf("[STAT] node online=%d wifi=%s waktu=%s kartu=%d antrean=%s\n", on,
-      WiFi.status() == WL_CONNECTED ? "ok" : "putus", epochNow() ? "ok" : "belum", nCards, SD.exists("/queue.log") ? "ada" : "kosong");
+    Serial.printf("[STAT] node online=%d wifi=%s ch=%d waktu=%s kartu=%d antrean=%s | espnow rx=%lu tx_ok=%lu tx_gagal=%lu mac_salah=%lu paket_rusak=%lu\n", on,
+      WiFi.status() == WL_CONNECTED ? "ok" : "putus", WiFi.channel(), epochNow() ? "ok" : "belum", nCards, SD.exists("/queue.log") ? "ada" : "kosong",
+      (unsigned long)dbgRx, (unsigned long)dbgTxOk, (unsigned long)dbgTxFail, (unsigned long)dbgMacBad, (unsigned long)dbgDropLen);
   }
 }
