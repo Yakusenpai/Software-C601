@@ -13,7 +13,6 @@
   let facs = [];
   let isOffline = false;
   let isPolling = false;
-  let dismissedRejUid = null;
 
   // Mount views into #viewStage synchronously
   const stage = $('#viewStage');
@@ -31,37 +30,16 @@
   function renderSidebarNav(activeId) {
     const nav = $('#sidebarNav');
     if (!nav) return;
-    nav.innerHTML = TABS.map(t => {
+    nav.innerHTML = TABS.filter(t => !t.adminOnly || isAdmin).map(t => {
       const isAct = t.id === activeId;
-      const isLocked = t.adminOnly && !isAdmin;
-      const lockBadge = isLocked ? `<span class="nav-lock" title="Perlu login pemilik">🔒</span>` : '';
       return `
-        <button type="button" class="nav-btn ${isAct ? 'active' : ''} ${isLocked ? 'locked' : ''}" data-tab="${t.id}" aria-current="${isAct ? 'page' : 'false'}">
+        <button type="button" class="nav-btn ${isAct ? 'active' : ''}" data-tab="${t.id}" aria-current="${isAct ? 'page' : 'false'}">
           <span class="nav-icon">${t.icon}</span>
           <span class="nav-label">${esc(t.label)}</span>
-          ${lockBadge}
         </button>
       `;
     }).join('');
   }
-
-  // Exposed helper to trigger login modal with optional custom prompt
-  Kost.openLoginModal = function (promptMsg) {
-    const loginModal = $('#loginModal');
-    if (!loginModal) return;
-    loginModal.classList.add('show');
-    const errEl = $('#lerr');
-    if (errEl) {
-      errEl.textContent = promptMsg || '';
-      errEl.className = promptMsg ? 'err info' : 'err';
-    }
-    const lu = $('#lu');
-    if (lu) {
-      lu.value = '';
-      lu.focus();
-    }
-    if ($('#lp')) $('#lp').value = '';
-  };
 
   const router = useTabRouter({
     isAdminGetter: () => isAdmin,
@@ -177,28 +155,6 @@
       $('#kKwh').textContent = (o.today?.kwh || 0).toFixed(2);
       $('#kCost').textContent = rp(o.today?.cost || 0);
 
-      // Handle Global Rejected RFID Banner (Prominently visible when card is tapped but rejected)
-      const rjBanner = $('#globalRejBanner');
-      if (rjBanner) {
-        if (isAdmin && o.lastRejected && o.lastRejected.uid !== dismissedRejUid) {
-          rjBanner.classList.remove('hide');
-          rjBanner.innerHTML = `
-            <div class="row" style="flex: 1;">
-              <span class="badge err">Kartu Ditolak Sensor</span>
-              <span>Sensor mendeteksi kartu belum terdaftar: <b class="mono">${esc(o.lastRejected.uid)}</b> pada <b>${esc(o.lastRejected.dev)}</b></span>
-            </div>
-            <div class="row">
-              <button type="button" class="btn sm pri" data-use-global="${esc(o.lastRejected.uid)}">
-                ${Kost.ICONS.edit || ''} <span>Daftarkan Kartu Ini</span>
-              </button>
-              <button type="button" class="btn sm ghost dismiss-btn" id="btnDismissRej" title="Tutup pemberitahuan">&times;</button>
-            </div>
-          `;
-        } else {
-          rjBanner.classList.add('hide');
-        }
-      }
-
       const act = facs.filter(f => f.active);
       $('#kActive').textContent = act.length;
       if ($('#activeCountBadge')) {
@@ -256,24 +212,6 @@
   document.addEventListener('click', async e => {
     const t = e.target;
 
-    // Dismiss Rejected Card Banner
-    if (t.id === 'btnDismissRej' || t.closest('#btnDismissRej')) {
-      const banner = $('#globalRejBanner');
-      if (banner) banner.classList.add('hide');
-      const curUid = banner?.querySelector('b.mono')?.textContent;
-      if (curUid) dismissedRejUid = curUid;
-      return;
-    }
-
-    // Register Rejected Card directly from Global Banner
-    const globalBtn = t.closest('[data-use-global]');
-    if (globalBtn) {
-      const uid = globalBtn.dataset.useGlobal;
-      router.setTab('admin');
-      AdminView.populateUidForm(uid);
-      return;
-    }
-
     // Heatmap Pin
     if (t.classList?.contains('hm-cell') && t.dataset.d !== undefined) {
       HeatmapView.togglePin(+t.dataset.d, +t.dataset.h);
@@ -295,44 +233,38 @@
     }
 
     // Filter sessions by UID from card list
-    const filterSessBtn = t.closest('[data-filtersess]');
-    if (filterSessBtn) {
-      const uid = filterSessBtn.dataset.filtersess;
-      if ($('#sessSearch')) $('#sessSearch').value = uid;
+    if (t.dataset.filtersess) {
+      if ($('#sessSearch')) $('#sessSearch').value = t.dataset.filtersess;
       AdminView.renderSessions();
       $('#tSess')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      Toast.info(`Menampilkan riwayat sesi untuk UID ${uid}`);
       return;
     }
 
-    // Use rejected UID from AdminView
-    const useBtn = t.closest('[data-use]');
-    if (useBtn) {
-      const uid = useBtn.dataset.use;
-      AdminView.populateUidForm(uid);
+    // Use rejected UID
+    if (t.dataset.use) {
+      if ($('#cUid')) $('#cUid').value = t.dataset.use;
+      $('#cName')?.focus();
+      Toast.info(`UID ${t.dataset.use} telah disalin ke formulir pendaftaran.`);
       return;
     }
 
     // Fill unit for incomplete card
-    const fillUnitBtn = t.closest('[data-fillunit]');
-    if (fillUnitBtn) {
-      if ($('#cUid')) $('#cUid').value = fillUnitBtn.dataset.fillunit;
-      if ($('#cName')) $('#cName').value = fillUnitBtn.dataset.name || '';
+    if (t.dataset.fillunit) {
+      if ($('#cUid')) $('#cUid').value = t.dataset.fillunit;
+      if ($('#cName')) $('#cName').value = t.dataset.name || '';
       $('#cUnit')?.focus();
       return;
     }
 
     // Toggle card active/inactive
-    const togBtn = t.closest('[data-tog]');
-    if (togBtn) {
-      const newStatus = togBtn.dataset.a === '0';
-      const uid = togBtn.dataset.tog;
+    if (t.dataset.tog) {
+      const newStatus = t.dataset.a === '0';
       try {
-        await api('/api/admin/cards/' + encodeURIComponent(uid), {
+        await api('/api/admin/cards/' + encodeURIComponent(t.dataset.tog), {
           method: 'PATCH',
           body: { active: newStatus },
         });
-        Toast.ok(`Status kartu ${uid} diubah menjadi ${newStatus ? 'Aktif' : 'Nonaktif'}.`);
+        Toast.ok(`Status kartu ${t.dataset.tog} berhasil diubah.`);
         AdminView.load(isAdmin);
       } catch (err) {
         Toast.err('Gagal mengubah status kartu.');
@@ -341,13 +273,12 @@
     }
 
     // Delete card: REPLACED BROWSER CONFIRM WITH CUSTOM MODAL (PRD 11 & 14)
-    const delBtn = t.closest('[data-del]');
-    if (delBtn) {
-      const uid = delBtn.dataset.del;
-      const cardName = delBtn.dataset.name || 'penghuni';
+    if (t.dataset.del) {
+      const uid = t.dataset.del;
+      const cardName = t.dataset.name || 'penghuni';
       const confirmed = await Modal.confirm({
         title: 'Hapus Kartu RFID',
-        message: `Apakah Anda yakin ingin menghapus kartu untuk <strong>${esc(cardName)}</strong> (UID: <code class="mono">${esc(uid)}</code>)? Riwayat sesi kartu ini akan tetap tersimpan.`,
+        message: `Apakah Anda yakin ingin menghapus kartu untuk <strong>${esc(cardName)}</strong> (UID: <code class="mono">${esc(uid)}</code>)? Tindakan ini tidak dapat dibatalkan.`,
         confirmText: 'Hapus Kartu',
         cancelText: 'Batal',
         confirmCls: 'danger',
@@ -458,6 +389,9 @@
         : 'Tampilan Publik (UID Disamarkan)';
     }
     renderSidebarNav(router.getActiveTab());
+    if (!a && router.getActiveTab() === 'admin') {
+      router.setTab('availability');
+    }
     loadOverview();
     AvailabilityView.load();
     if (a) AdminView.load(true);
@@ -471,7 +405,15 @@
   const lerr = $('#lerr');
 
   $('#btnLogin')?.addEventListener('click', () => {
-    Kost.openLoginModal();
+    if (loginModal) {
+      loginModal.classList.add('show');
+      if (lerr) lerr.textContent = '';
+      if (lu) {
+        lu.value = '';
+        lu.focus();
+      }
+      if (lp) lp.value = '';
+    }
   });
 
   $('#lCancel')?.addEventListener('click', () => {
@@ -494,10 +436,7 @@
 
   fLogin?.addEventListener('submit', async e => {
     e.preventDefault();
-    if (lerr) {
-      lerr.textContent = 'Memverifikasi...';
-      lerr.className = 'err';
-    }
+    if (lerr) lerr.textContent = 'Memverifikasi...';
     try {
       const res = await api('/api/login', {
         method: 'POST',
@@ -509,8 +448,6 @@
         loginModal?.classList.remove('show');
         setAdmin(true);
         Toast.ok('Berhasil masuk sebagai pemilik kost.');
-        // Automatically switch to admin panel on login
-        router.setTab('admin');
       } else {
         if (lerr) lerr.textContent = res.error || 'Username atau password salah.';
       }
@@ -524,7 +461,6 @@
       await api('/api/logout', { method: 'POST' });
       setAdmin(false);
       Toast.info('Telah keluar dari mode pemilik.');
-      router.setTab('availability');
     } catch (err) {
       console.error('Logout error:', err);
     }
@@ -548,6 +484,7 @@
       // Safe fallback handled in loadOverview
     } finally {
       isPolling = false;
+      // Schedule next poll 5 seconds AFTER the current poll finishes
       setTimeout(runPollingLoop, 5000);
     }
   }

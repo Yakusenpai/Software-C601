@@ -4,97 +4,41 @@
   const { $, esc, rp, tm, fmtReason, api, Toast, Modal, exportToCsv } = Kost;
   let adminCards = [];
   let adminSessions = [];
-  let currentOverview = null;
   let onTariffSavedCb = null;
-
-  function calculateCardUsageStats(cards, sessions) {
-    const map = new Map();
-    for (const c of cards) {
-      map.set(c.uid, { count: 0, kwh: 0, cost: 0, lastUsed: null });
-    }
-    for (const s of sessions) {
-      if (!s.uid) continue;
-      const cur = map.get(s.uid) || { count: 0, kwh: 0, cost: 0, lastUsed: null };
-      cur.count++;
-      cur.kwh += +s.kwh || 0;
-      cur.cost += +s.cost || 0;
-      const sTime = s.t_out || s.t_in;
-      if (sTime && (!cur.lastUsed || sTime > cur.lastUsed)) {
-        cur.lastUsed = sTime;
-      }
-      map.set(s.uid, cur);
-    }
-    return map;
-  }
 
   Kost.AdminView = {
     mount() {
       return `
         <section class="view-panel hide" id="view-admin" data-view="admin">
           <div id="adminArea" class="admin-stack">
-
-            <!-- 1. Form Pendaftaran Kartu RFID Baru & Alert Kartu Ditolak -->
-            <section class="card" id="secCardRegistration">
+            <!-- RFID Cards Management Card -->
+            <section class="card">
               <div class="card-head">
-                <div>
-                  <h2>Pendaftaran Kartu RFID Baru</h2>
-                  <span class="text-xs-mute">Daftarkan kartu penghuni agar memiliki akses ke fasilitas bersama</span>
-                </div>
+                <h2>Kelola kartu RFID &amp; penghuni</h2>
+                <span class="text-xs-mute">Akses kendali relay fasilitas umum</span>
               </div>
-
-              <!-- Banner Kartu Ditolak Terakhir (Untuk Memudahkan Pendaftaran) -->
-              <div id="rej" class="hide rej-alert"></div>
 
               <form id="fAddCard" class="admin-form-row">
-                <input id="cUid" placeholder="UID Kartu (mis. 05:84:1C:09:A7:E1:00)" required class="mono" autocomplete="off">
-                <input id="cName" placeholder="Nama lengkap penghuni" required autocomplete="off">
-                <input id="cUnit" placeholder="Kamar (mis. K-101)" required class="input-unit" autocomplete="off">
-                <button type="submit" class="btn pri" id="cSave">
-                  ${Kost.ICONS.check || ''} <span>Simpan Kartu</span>
-                </button>
+                <input id="cUid" placeholder="UID (mis. A1:B2:C3:D4)" required class="mono" autocomplete="off">
+                <input id="cName" placeholder="Nama penghuni" required autocomplete="off">
+                <input id="cUnit" placeholder="Kamar (wajib, mis. K-101)" required class="input-unit" autocomplete="off">
+                <button type="submit" class="btn pri" id="cSave">Simpan kartu</button>
               </form>
-            </section>
 
-            <!-- 2. Rekap Pemakaian & Biaya Per UID / Kamar -->
-            <section class="card" id="secCardList">
-              <div class="card-head">
-                <div>
-                  <h2>Daftar Kartu &amp; Rekap Biaya Per UID / Kamar</h2>
-                  <span class="text-xs-mute">Akumulasi penggunaan energi dan tagihan per penghuni kost</span>
-                </div>
-                <span class="badge muted" id="cardCountInfo">0 kartu</span>
-              </div>
-
-              <!-- KPI Ringkasan Kartu & Konsumsi -->
-              <div class="fc-top mb-10">
-                <div class="fc-stat">
-                  <small>Total Kartu Terdaftar</small>
-                  <b class="mono" id="statCardTotal">0</b>
-                  <small id="statCardActive">0 aktif</small>
-                </div>
-                <div class="fc-stat">
-                  <small>Total Konsumsi Terakumulasi</small>
-                  <b class="mono lead" id="statKwhTotal">0.00 kWh</b>
-                  <small>dari seluruh sesi pengguna</small>
-                </div>
-                <div class="fc-stat">
-                  <small>Total Tagihan Listrik</small>
-                  <b class="mono" id="statCostTotal">Rp0</b>
-                  <small id="statTariffNote">Tarif: Rp1.352/kWh</small>
-                </div>
-              </div>
+              <div id="rej" class="hide rej-alert"></div>
 
               <div class="filter-bar">
                 <div class="filter-search-wrap">
-                  <input id="cardSearch" type="search" placeholder="Cari UID, nama penghuni, atau kamar...">
+                  <input id="cardSearch" type="search" placeholder="Cari nama penghuni, kamar, atau UID...">
                 </div>
                 <div class="row">
                   <select id="cardStatusFilter" aria-label="Filter status kartu">
-                    <option value="all">Semua status</option>
+                    <option value="all">Semua kartu</option>
                     <option value="active">Aktif</option>
                     <option value="inactive">Nonaktif</option>
                     <option value="nounit">Belum isi kamar</option>
                   </select>
+                  <span class="badge muted" id="cardCountInfo">0 kartu</span>
                 </div>
               </div>
 
@@ -105,44 +49,40 @@
                       <th>UID</th>
                       <th>Nama</th>
                       <th>Kamar</th>
-                      <th class="num">Sesi</th>
-                      <th class="num">Total kWh</th>
-                      <th class="num">Total Biaya</th>
-                      <th>Terakhir Pakai</th>
                       <th>Status</th>
                       <th class="col-actions">Tindakan</th>
                     </tr>
                   </thead>
                   <tbody id="tCards">
-                    <tr><td colspan="9" class="text-mute">Memuat kartu...</td></tr>
+                    <tr><td colspan="5" class="text-mute">Memuat kartu...</td></tr>
                   </tbody>
                 </table>
               </div>
             </section>
 
-            <!-- 3. Pengaturan Tarif Listrik -->
+            <!-- Tariff & Facility Setting Card -->
             <section class="card">
               <div class="card-head">
-                <h2>Pengaturan Tarif Listrik</h2>
-                <span class="text-xs-mute">Tarif dasar pengali biaya listrik fasilitas bersama</span>
+                <h2>Pengaturan tarif listrik</h2>
+                <span class="text-xs-mute">Dasar kalkulasi biaya pemakaian fasum</span>
               </div>
               <form id="fTariff" class="admin-form-row">
                 <div class="input-with-unit">
                   <input id="tarIn" type="number" step="1" min="100" placeholder="Tarif Rp/kWh" class="mono" required>
                   <span class="unit-addon">Rp/kWh</span>
                 </div>
-                <button type="submit" class="btn pri" id="tarSave">Simpan Tarif</button>
+                <button type="submit" class="btn pri" id="tarSave">Simpan tarif</button>
               </form>
               <p class="text-mute mt-8">
-                Tips: Untuk mengubah nama atau lokasi fisik fasilitas (mis. Mesin Cuci Lt. 1), klik tombol <b>Ubah</b> pada tab <b>Daftar Fasilitas</b>.
+                Tips: Untuk mengubah nama atau lokasi fasilitas (mis. Lt. 1 ke Lt. 2), klik tombol <b>Ubah</b> pada tab <b>Daftar Fasilitas</b>.
               </p>
             </section>
 
-            <!-- 4. Riwayat Sesi (100 Terakhir) -->
+            <!-- Session History Card -->
             <section class="card">
               <div class="card-head">
                 <div class="row">
-                  <h2>Riwayat Sesi Pemakaian (100 Terakhir)</h2>
+                  <h2>Riwayat sesi pemakaian (100 terakhir)</h2>
                   <span class="badge muted" id="sessSummaryBadge">0 sesi</span>
                 </div>
                 <button type="button" class="btn sm" id="btnExportCsv" title="Unduh data riwayat sesi ke berkas CSV">
@@ -192,7 +132,6 @@
                 </table>
               </div>
             </section>
-
           </div>
         </section>
       `;
@@ -219,14 +158,10 @@
             body: { uid, name, unit },
           });
           if (res.ok) {
-            Toast.ok(`Kartu untuk ${name} (${unit}) berhasil didaftarkan.`);
+            Toast.ok(`Kartu untuk ${name} (${unit}) berhasil disimpan.`);
             $('#cUid').value = '';
             $('#cName').value = '';
             $('#cUnit').value = '';
-            // Hide rejected alert if the registered card matches the rejected one
-            if (currentOverview?.lastRejected?.uid === uid) {
-              $('#rej')?.classList.add('hide');
-            }
             await this.load(true);
           } else {
             Toast.err(res.error || 'Gagal menyimpan kartu.');
@@ -306,44 +241,9 @@
       });
     },
 
-    populateUidForm(uid) {
-      if (!uid) return;
-      const uidInput = $('#cUid');
-      if (uidInput) {
-        uidInput.value = uid;
-        $('#cName')?.focus();
-        $('#secCardRegistration')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        Toast.info(`UID ${uid} dimasukkan ke formulir pendaftaran.`);
-      }
-    },
-
     renderCards() {
       const q = ($('#cardSearch')?.value || '').trim().toLowerCase();
       const stFilter = $('#cardStatusFilter')?.value || 'all';
-
-      const statsMap = calculateCardUsageStats(adminCards, adminSessions);
-
-      // Calculate global stats across all cards
-      let totalKwhAll = 0;
-      let totalCostAll = 0;
-      let activeCount = 0;
-
-      for (const c of adminCards) {
-        if (c.active) activeCount++;
-        const s = statsMap.get(c.uid);
-        if (s) {
-          totalKwhAll += s.kwh;
-          totalCostAll += s.cost;
-        }
-      }
-
-      if ($('#statCardTotal')) $('#statCardTotal').textContent = adminCards.length;
-      if ($('#statCardActive')) $('#statCardActive').textContent = `${activeCount} aktif`;
-      if ($('#statKwhTotal')) $('#statKwhTotal').textContent = `${totalKwhAll.toFixed(3)} kWh`;
-      if ($('#statCostTotal')) $('#statCostTotal').textContent = rp(totalCostAll);
-      if ($('#statTariffNote') && currentOverview?.tariff) {
-        $('#statTariffNote').textContent = `Tarif: ${rp(currentOverview.tariff)}/kWh`;
-      }
 
       const filtered = adminCards.filter(x => {
         if (stFilter === 'active' && !x.active) return false;
@@ -362,61 +262,37 @@
       if (!tbody) return;
 
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="9" class="text-mute">Tidak ada kartu yang cocok dengan pencarian / filter.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="text-mute">Tidak ada kartu yang cocok dengan pencarian / filter.</td></tr>';
         return;
       }
 
-      const currentTariff = currentOverview?.tariff || 1352;
-
-      tbody.innerHTML = filtered.map(x => {
-        const stats = statsMap.get(x.uid) || { count: 0, kwh: 0, cost: 0, lastUsed: null };
-
-        // Generate pre-composed WhatsApp E-Billing Text (Proposal Capstone Fitur 5)
-        const waMsg = [
-          `Halo *${x.name || 'Penghuni'}* (Kamar *${x.unit || '-'}*),`,
-          `Berikut rincian pemakaian listrik fasilitas umum kost:`,
-          `• Total Pemakaian: ${stats.count} sesi mencuci`,
-          `• Total Energi: ${stats.kwh.toFixed(3)} kWh`,
-          `• Total Tagihan: ${rp(stats.cost)} (Tarif ${rp(currentTariff)}/kWh)`,
-          `Terima kasih!`,
-        ].join('\n');
-        const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(waMsg)}`;
-
-        return `
-          <tr>
-            <td class="mono"><strong>${esc(x.uid)}</strong></td>
-            <td><strong>${esc(x.name)}</strong></td>
-            <td>
-              ${x.unit
-                ? `<span class="badge muted">${esc(x.unit)}</span>`
-                : `<button type="button" data-fillunit="${esc(x.uid)}" data-name="${esc(x.name)}" class="badge warn badge-btn">Isi kamar</button>`}
-            </td>
-            <td class="mono num">${stats.count > 0 ? `${stats.count}x` : '-'}</td>
-            <td class="mono num">${stats.kwh > 0 ? stats.kwh.toFixed(3) : '-'}</td>
-            <td class="mono num"><strong>${stats.cost > 0 ? rp(stats.cost) : '-'}</strong></td>
-            <td class="text-xs-mute">${stats.lastUsed ? tm(stats.lastUsed) : '-'}</td>
-            <td>
-              <span class="badge ${x.active ? 'ok' : 'muted'}">${x.active ? 'Aktif' : 'Nonaktif'}</span>
-            </td>
-            <td class="col-actions">
-              <div class="row" style="justify-content: flex-end;">
-                <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn sm ghost" title="Kirim rincian tagihan via WhatsApp">
-                  📲 WA
-                </a>
-                <button type="button" class="btn sm" data-tog="${esc(x.uid)}" data-a="${x.active}">
-                  ${x.active ? 'Nonaktifkan' : 'Aktifkan'}
-                </button>
-                <button type="button" class="btn sm ghost" data-filtersess="${esc(x.uid)}" title="Filter sesi kartu ini di tabel bawah">
-                  Riwayat
-                </button>
-                <button type="button" class="btn sm danger" data-del="${esc(x.uid)}" data-name="${esc(x.name)}" title="Hapus kartu">
-                  Hapus
-                </button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
+      tbody.innerHTML = filtered.map(x => `
+        <tr>
+          <td class="mono"><strong>${esc(x.uid)}</strong></td>
+          <td>${esc(x.name)}</td>
+          <td>
+            ${x.unit
+              ? esc(x.unit)
+              : `<button type="button" data-fillunit="${esc(x.uid)}" data-name="${esc(x.name)}" class="badge warn badge-btn">Isi kamar</button>`}
+          </td>
+          <td>
+            <span class="badge ${x.active ? 'ok' : 'muted'}">${x.active ? 'Aktif' : 'Nonaktif'}</span>
+          </td>
+          <td class="col-actions">
+            <div class="row">
+              <button type="button" class="btn sm" data-tog="${esc(x.uid)}" data-a="${x.active}">
+                ${x.active ? 'Nonaktifkan' : 'Aktifkan'}
+              </button>
+              <button type="button" class="btn sm ghost" data-filtersess="${esc(x.uid)}" title="Filter sesi kartu ini">
+                Riwayat
+              </button>
+              <button type="button" class="btn sm danger" data-del="${esc(x.uid)}" data-name="${esc(x.name)}" title="Hapus kartu dari sistem">
+                Hapus
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
     },
 
     getFilteredSessions() {
@@ -488,25 +364,19 @@
 
         adminCards = cards || [];
         adminSessions = sessions || [];
-        currentOverview = overview || null;
 
         if (overview?.tariff && $('#tarIn')) {
           $('#tarIn').value = overview.tariff;
         }
 
-        // Last rejected card alert inside AdminView
+        // Last rejected card banner
         const rj = $('#rej');
         if (rj) {
           if (overview?.lastRejected) {
             rj.classList.remove('hide');
             rj.innerHTML = `
-              <div class="row" style="flex: 1;">
-                <span class="badge err">Kartu Ditolak</span>
-                <span>Kartu terakhir ditolak pada sensor: <b class="mono">${esc(overview.lastRejected.uid)}</b> di <b>${esc(overview.lastRejected.dev)}</b></span>
-              </div>
-              <button type="button" class="btn sm pri" data-use="${esc(overview.lastRejected.uid)}">
-                ${Kost.ICONS.edit || ''} <span>Daftarkan Kartu Ini</span>
-              </button>
+              <span>Kartu terakhir ditolak: <b class="mono">${esc(overview.lastRejected.uid)}</b> pada fasum <b>${esc(overview.lastRejected.dev)}</b></span>
+              <button type="button" class="btn sm" data-use="${esc(overview.lastRejected.uid)}">Pakai UID ini</button>
             `;
           } else {
             rj.classList.add('hide');

@@ -9,7 +9,7 @@
     { id: 'heatmap', label: 'Peta Jam Sibuk', title: 'Peta Jam Sibuk Fasum (7 Hari × 24 Jam WIB)', icon: ICONS.heatmap },
     { id: 'charts', label: 'Grafik & Rekap', title: 'Daya Langsung & Rekap Pemakaian Energi', icon: ICONS.charts },
     { id: 'facilities', label: 'Daftar Fasilitas', title: 'Daftar Fasilitas & Sesi Aktif', icon: ICONS.facilities },
-    { id: 'admin', label: 'Panel Pemilik', title: 'Panel Pemilik: Pendaftaran Kartu, Rekap UID, & Riwayat', icon: ICONS.admin, adminOnly: true },
+    { id: 'admin', label: 'Panel Pemilik', title: 'Panel Pemilik: Kartu RFID, Tarif, & Riwayat Sesi', icon: ICONS.admin, adminOnly: true },
   ];
 
   Kost.useTabRouter = function ({ onTabChange, isAdminGetter }) {
@@ -18,12 +18,7 @@
     function getValidTab(tabId) {
       const found = Kost.TABS.find(t => t.id === tabId);
       if (!found) return 'availability';
-      if (found.adminOnly && !isAdminGetter()) {
-        if (typeof Kost.openLoginModal === 'function') {
-          Kost.openLoginModal('Masuk sebagai pemilik kost untuk membuka Panel Pemilik, pendaftaran kartu, dan rekap per UID.');
-        }
-        return activeTab || 'availability';
-      }
+      if (found.adminOnly && !isAdminGetter()) return 'availability';
       return found.id;
     }
 
@@ -55,7 +50,7 @@
       getActiveTab: () => activeTab,
       setTab,
       initFromHash,
-      getVisibleTabs: () => Kost.TABS,
+      getVisibleTabs: () => Kost.TABS.filter(t => !t.adminOnly || isAdminGetter()),
     };
   };
 })(window.Kost = window.Kost || {});
