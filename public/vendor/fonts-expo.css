@@ -1,0 +1,24 @@
+/* Font tema "Node Fasum" (sama dengan web expo): Space Grotesk + JetBrains Mono.
+   Semua berkas lokal (tanpa CDN). JetBrains Mono 400/700 sudah disertakan.
+   Space Grotesk & JetBrains Mono 500/600 diambil sekali lewat `npm run fetch-fonts`
+   ke folder ./fonts — bila belum ada, browser memakai font cadangan pada --font-ui / --font-num. */
+
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap;
+  src: local('JetBrains Mono'), local('JetBrainsMono-Regular'), url(./jetbrains-mono-regular.woff) format('woff'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 700; font-display: swap;
+  src: local('JetBrains Mono Bold'), local('JetBrainsMono-Bold'), url(./jetbrains-mono-bold.woff) format('woff'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap;
+  src: local('JetBrains Mono Medium'), local('JetBrainsMono-Medium'),
+    url(./fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2'), url(./jetbrains-mono-regular.woff) format('woff'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 600; font-display: swap;
+  src: local('JetBrains Mono SemiBold'), local('JetBrainsMono-SemiBold'),
+    url(./fonts/jetbrains-mono-latin-600-normal.woff2) format('woff2'), url(./jetbrains-mono-bold.woff) format('woff'); }
+
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400; font-display: swap;
+  src: local('Space Grotesk'), local('SpaceGrotesk-Regular'), url(./fonts/space-grotesk-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 500; font-display: swap;
+  src: local('Space Grotesk Medium'), local('SpaceGrotesk-Medium'), url(./fonts/space-grotesk-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 600; font-display: swap;
+  src: local('Space Grotesk SemiBold'), local('SpaceGrotesk-SemiBold'), url(./fonts/space-grotesk-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 700; font-display: swap;
+  src: local('Space Grotesk Bold'), local('SpaceGrotesk-Bold'), url(./fonts/space-grotesk-latin-700-normal.woff2) format('woff2'); }

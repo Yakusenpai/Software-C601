@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b14">
+  <meta name="description" content="Dashboard IoT Node Fasum: ketersediaan fasilitas umum kost, biaya listrik per sesi, dan kualitas daya (power factor).">
+  <title>Pantau Daya Bersama — Node Fasum</title>
+  <link href="./vendor/fonts-expo.css" rel="stylesheet">
+  <link href="./vendor/ibm-plex.css" rel="stylesheet">
+  <link href="./css/dashboard.css" rel="stylesheet">
+  <script src="./vendor/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- Connection Lost / Offline Banner (PRD 11) -->
+  <div id="offlineBanner" class="conn-banner hide" role="alert">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    <span>Koneksi ke server lokal terputus. Menampilkan data tersimpan terakhir...</span>
+  </div>
+
+  <!-- Global Rejected RFID Card Notification Banner -->
+  <div id="globalRejBanner" class="rej-global-banner hide" role="alert"></div>
+
+  <div class="app-shell">
+    <!-- Desktop / Mobile Adaptive Sidebar -->
+    <aside class="sidebar" aria-label="Navigasi utama">
+      <div>
+        <div class="sidebar-brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="url(#brandGrad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf3ff"/><stop offset="1" stop-color="#c7f36b"/></linearGradient></defs>
+              <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="chip brand-eyebrow">Node Fasum · IoT</span>
+            <h1>Pantau Daya <span class="grad-text">Bersama</span></h1>
+            <span class="sidebar-sub" id="who">Tampilan Publik (UID Disamarkan)</span>
+          </div>
+        </div>
+        <nav class="nav-stack" id="sidebarNav" aria-label="Menu navigasi dashboard"></nav>
+      </div>
+      <div class="sidebar-foot">
+        <span class="chip">Status sinkron</span>
+        <span class="mono" id="lastSyncInfo">Menghubungkan...</span>
+        <span>Zona Waktu WIB (UTC+7)</span>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="view-title-wrap">
+          <span class="chip view-eyebrow">Capstone A-04 · Dashboard</span>
+          <p class="view-title" id="viewTitle">Status Ketersediaan &amp; Estimasi Selesai</p>
+        </div>
+        <div class="row">
+          <span class="clock-chip" id="clock">--:--:-- WIB</span>
+          <button type="button" class="btn sm ghost" id="btnAutoSync" title="Jeda atau lanjutkan pembaruan otomatis">
+            <span class="dot on" id="syncDot"></span><span id="syncLabel">Otomatis 5 dtk</span>
+          </button>
+          <button type="button" class="btn sm" id="btnRefresh" title="Muat ulang seluruh data sekarang">Segarkan</button>
+          <button type="button" class="btn sm" id="btnTheme" title="Ganti tema tampilan: Gelap / Otomatis / Terang">Tema: Gelap</button>
+          <button type="button" class="btn sm pri" id="btnLogin">Masuk Pemilik</button>
+          <button type="button" class="btn sm ghost hide" id="btnLogout">Keluar</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <!-- Top Summary Metric Cards -->
+        <div class="kpis">
+          <div class="kpi k-volt">
+            <b id="kActive">0</b>
+            <span>Sedang dipakai sekarang</span>
+          </div>
+          <div class="kpi">
+            <b id="kKwh">0.00</b>
+            <span>kWh terpakai hari ini</span>
+          </div>
+          <div class="kpi k-cost">
+            <b id="kCost">Rp0</b>
+            <span>Biaya hari ini (<span id="kTar">-</span>/kWh)</span>
+          </div>
+          <div class="kpi k-lime" title="Power factor rata-rata tertimbang energi, 24 jam terakhir (semua fasum)">
+            <b id="kPf">-</b>
+            <span>Power factor 24 jam (<span id="kPfLbl">-</span>)</span>
+          </div>
+        </div>
+
+        <!-- Dynamic View Stage -->
+        <div id="viewStage"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Custom In-DOM Login Modal (Accessible, No Browser Alert/Prompt) -->
+  <div id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="modal-card">
+      <form id="fLogin">
+        <div class="modal-head">
+          <h3 id="loginTitle">Masuk Pemilik Kost</h3>
+          <button type="button" class="modal-close" id="lCancel" aria-label="Tutup login">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-fields">
+            <div class="form-field">
+              <label for="lu">Username</label>
+              <input id="lu" placeholder="Username pemilik" autocomplete="username" required>
+            </div>
+            <div class="form-field">
+              <label for="lp">Password</label>
+              <input id="lp" type="password" placeholder="Password pemilik" autocomplete="current-password" required>
+            </div>
+          </div>
+          <div class="err" id="lerr"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn pri">Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Overlay for Confirm, Prompt, and Alert Modals -->
+  <div id="modalOverlay" class="modal-overlay"></div>
+
+  <!-- Container for Floating Toasts -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Local Script Dependencies -->
+  <script defer src="./js/icons.js"></script>
+  <script defer src="./js/utils.js"></script>
+  <script defer src="./js/components/Toast.js"></script>
+  <script defer src="./js/components/Modal.js"></script>
+  <script defer src="./js/useTabRouter.js"></script>
+  <script defer src="./js/views/AvailabilityView.js"></script>
+  <script defer src="./js/views/ForecastView.js"></script>
+  <script defer src="./js/views/HeatmapView.js"></script>
+  <script defer src="./js/views/ChartsView.js"></script>
+  <script defer src="./js/views/PowerView.js"></script>
+  <script defer src="./js/views/FacilitiesView.js"></script>
+  <script defer src="./js/views/AdminView.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>
