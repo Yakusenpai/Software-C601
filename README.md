@@ -1,21 +1,31 @@
-# Dashboard Daya Kost/Kontrakan
+# Paket Dashboard Daya Kost - versi ESP-NOW + Gateway
 
-## Jalankan
+    node (fasum) --ESP-NOW--> master (gateway + SD) --HTTP--> server Node.js --> dashboard web
+
+## 1. Server (laptop/PC)
+    cd kost-dashboard
     npm install
-    ADMIN_PASSWORD=passwordkuat SESSION_SECRET=acak123 MQTT_URL=mqtt://localhost:1883 TZ=Asia/Jakarta npm start
-Buka http://localhost:3000 (login pemilik: user `admin`).
+    set ADMIN_PASSWORD=passwordmu
+    set DEVICE_KEY=ganti-kunci-rahasia-ini     (harus sama dengan config.h)
+    set TZ=Asia/Jakarta
+    npm start
+Catat IP laptop (`ipconfig`), isi ke SERVER_URL di config.h. Izinkan port 3000 di Windows Firewall.
+Database baru bernama `kost.db` (data prototipe lama `data.db` tidak dipakai lagi).
 
-## Kontrak MQTT (sesuaikan firmware ESP32)
-ESP32 -> server:
-- `kost/<device_id>/telemetry`  {"v":220.1,"i":0.45,"p":98.2,"kwh":1.234}   (tiap 2-5 detik, kWh = kumulatif PZEM)
-- `kost/<device_id>/tap`        {"uid":"A1B2C3D4"}                          (tiap kartu ditap)
+## 2. Firmware (Arduino IDE, board package ESP32 versi 2.x maupun 3.x)
+1. Upload `firmware/mac_finder` ke tiap ESP32, catat MAC dari Serial Monitor.
+2. Edit `firmware/config.h`: WIFI, SERVER_URL, DEVICE_KEY, ESPNOW_CHANNEL, PMK/LMK (16 karakter), MASTER_MAC, NODE_MAC.
+3. Salin config.h yang SAMA ke `master/` dan `node_fasum/` (protocol.h juga sudah ada di keduanya, jangan diubah sepihak).
+4. Router: KUNCI channel WiFi ke angka ESPNOW_CHANNEL (bukan Auto).
+5. Upload `master/master.ino` ke master. Upload `node_fasum/node_fasum.ino` ke tiap node; ubah FASUM_ID (fasum1..fasum4) per node.
+6. Library: MFRC522 dan PZEM004Tv30 (node). Master hanya butuh library bawaan.
 
-Server -> ESP32:
-- `kost/<device_id>/relay`  "ON" / "OFF"   (ON saat tap-in valid, OFF saat tap-out atau ditolak)
-- `kost/<device_id>/ack`    {"status":"in|out|deny","uid":..,"kwh":..,"cost":..}  (untuk LCD/buzzer)
+## 3. Pendaftaran kartu
+Tap kartu baru di alat -> ditolak -> login dashboard: muncul "Kartu ditolak terakhir: UID ..." -> klik "Pakai UID ini", isi nama -> Simpan.
+Dalam +-1 menit daftar kartu sampai ke node otomatis.
 
-Fasum baru otomatis terdaftar saat pertama kirim data; ganti namanya lewat dashboard (login, klik nama fasum).
-Tap kartu yang sama = tap-out. Kartu lain di fasum yang sedang dipakai = ditolak.
-
-## Node-RED (opsional)
-Tidak wajib. Kalau dipakai, cukup teruskan pesan MQTT di atas ke broker yang sama.
+## 4. Uji bertahap
+- Master: Serial Monitor harus menampilkan `[SD] OK`, `[WiFi] tersambung`, `[STAT] ... waktu=ok`.
+- Node: tap kartu terdaftar -> relay ON, di master muncul `[NODE 1] MULAI`, dashboard menampilkan fasum aktif.
+- Matikan router/server, pakai alat, nyalakan lagi -> data harus masuk belakangan (antrean SD).
+- Cabut listrik node saat sesi berjalan, nyalakan lagi -> sesi dilaporkan selesai (alasan restart).

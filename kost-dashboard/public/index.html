@@ -52,7 +52,8 @@ button{cursor:pointer}button.pri{background:var(--teal);color:var(--bg);border-c
 
   <div id="adminArea" class="hide" style="display:grid;gap:16px">
     <section class="card"><h2>Kartu RFID & pengguna</h2>
-      <div class="row" style="margin-bottom:12px"><input id="cUid" placeholder="UID (A1B2C3D4)"><input id="cName" placeholder="Nama"><input id="cUnit" placeholder="Kamar/unit"><button class="pri" id="cSave">Simpan kartu</button></div>
+      <div class="row" style="margin-bottom:12px"><input id="cUid" placeholder="UID (A1:B2:C3:D4)"><input id="cName" placeholder="Nama"><input id="cUnit" placeholder="Kamar/unit"><button class="pri" id="cSave">Simpan kartu</button></div>
+      <div id="rej" class="hide" style="color:var(--mute);margin-bottom:10px"></div>
       <div class="wrap"><table><thead><tr><th>UID</th><th>Nama</th><th>Unit</th><th>Status</th><th></th></tr></thead><tbody id="tCards"></tbody></table></div></section>
     <section class="card"><h2>Tarif & nama fasum</h2>
       <div class="row"><input id="tarIn" type="number" step="0.1" placeholder="Tarif Rp/kWh"><button class="pri" id="tarSave">Simpan tarif</button></div>
@@ -80,6 +81,8 @@ liveChart=mkChart($('#cLive'),'line',css('--amber')); recapChart=mkChart($('#cRe
 async function loadOverview(){
   const o=await api('/api/overview'); facs=o.facilities;
   $('#kTar').textContent=rp(o.tariff); $('#kKwh').textContent=o.today.kwh.toFixed(2); $('#kCost').textContent=rp(o.today.cost);
+  const rj=$('#rej');
+  if(isAdmin&&o.lastRejected){rj.classList.remove('hide');rj.innerHTML=`Kartu ditolak terakhir: <b class="mono">${esc(o.lastRejected.uid)}</b> di ${esc(o.lastRejected.dev)} <button data-use="${esc(o.lastRejected.uid)}">Pakai UID ini</button>`}else rj.classList.add('hide');
   const act=facs.filter(f=>f.active); $('#kActive').textContent=act.length;
   $('#tActive').innerHTML=act.map(f=>`<tr><td>${esc(f.name)}</td><td class="mono">${esc(f.active.name||f.active.uid)}</td><td>${tm(f.active.since).slice(-5)}</td><td class="mono">${f.active.kwh.toFixed(3)}</td></tr>`).join('')||'<tr><td colspan=4 style="color:var(--mute)">Belum ada yang memakai. Tap kartu di alat untuk mulai.</td></tr>';
   $('#tFac').innerHTML=facs.map(f=>`<tr><td>${isAdmin?`<a href="#" data-edit="${esc(f.device_id)}">${esc(f.name)}</a>`:esc(f.name)}</td><td>${esc(f.location)}</td><td><span class="dot ${f.online?'on':''}"></span>${f.online?'Online':'Offline'}</td><td class="mono">${f.p!=null?f.p.toFixed(0)+' W':'-'}</td><td class="mono">${f.v!=null?f.v.toFixed(0)+' V':'-'}</td><td class="mono">${f.kwh!=null?f.kwh.toFixed(2):'-'}</td></tr>`).join('');
@@ -101,9 +104,10 @@ async function loadAdmin(){
   const [c,s,o]=await Promise.all([api('/api/admin/cards'),api('/api/admin/sessions'),api('/api/overview')]);
   $('#tarIn').value=o.tariff;
   $('#tCards').innerHTML=c.map(x=>`<tr><td class="mono">${esc(x.uid)}</td><td>${esc(x.name)}</td><td>${esc(x.unit)}</td><td>${x.active?'Aktif':'Nonaktif'}</td><td class="row"><button data-tog="${esc(x.uid)}" data-a="${x.active}">${x.active?'Nonaktifkan':'Aktifkan'}</button><button data-del="${esc(x.uid)}">Hapus</button></td></tr>`).join('')||'<tr><td colspan=5 style="color:var(--mute)">Belum ada kartu. Tambahkan UID di atas.</td></tr>';
-  $('#tSess').innerHTML=s.map(x=>`<tr><td>${esc(x.name||x.uid)}</td><td>${esc(x.device_id)}</td><td>${tm(x.t_in)}</td><td>${tm(x.t_out)}</td><td class="mono">${x.kwh!=null?x.kwh.toFixed(3):'-'}</td><td>${x.cost!=null?rp(x.cost):'berjalan'}</td></tr>`).join('');
+  $('#tSess').innerHTML=s.map(x=>`<tr><td>${esc(x.name||x.uid)}</td><td>${esc(x.device_id)}</td><td>${tm(x.t_in)}</td><td>${tm(x.t_out)}</td><td class="mono">${x.kwh!=null?x.kwh.toFixed(3):'-'}</td><td>${x.t_out?rp(x.cost):'berjalan'}</td></tr>`).join('');
 }
 document.addEventListener('click',async e=>{const t=e.target;
+  if(t.dataset.use){$('#cUid').value=t.dataset.use;$('#cName').focus()}
   if(t.dataset.tog){await api('/api/admin/cards/'+encodeURIComponent(t.dataset.tog),{method:'PATCH',body:{active:t.dataset.a==='0'}});loadAdmin()}
   if(t.dataset.del&&confirm('Hapus kartu ini?')){await api('/api/admin/cards/'+encodeURIComponent(t.dataset.del),{method:'DELETE'});loadAdmin()}
   if(t.dataset.edit){e.preventDefault();const f=facs.find(x=>x.device_id===t.dataset.edit),n=prompt('Nama fasum',f.name);if(n===null)return;const l=prompt('Lokasi',f.location||'');await api('/api/admin/facilities/'+encodeURIComponent(f.device_id),{method:'PUT',body:{name:n,location:l}});loadOverview()}
