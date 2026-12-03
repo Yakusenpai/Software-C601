@@ -1,6 +1,0 @@
-Ref,Value,Footprint,Qty,Description
-U1,ESP32_C3_SUPERMINI,ESP32_C3_SuperMini_16Pin,1,ESP32-C3 SuperMini 16-Pin + 2x8 Pin Female Header Socket 2.54mm (Dicolok langsung Charger HP via port USB-C onboard)
-J_SD,MICROSD_FSPI,PinHeader_1x06_MicroSD_C3,1,Header/Socket 6-Pin 2.54mm Modul MicroSD (GND-VCC-MISO:IO5-MOSI:IO6-SCK:IO4-CS:IO7)
-R_SD1,10k_CS_PU,R_Axial_P7.62mm,1,Resistor Pull-up 10k Ohm 1/4W pada jalur CS MicroSD (GPIO 7 ke 3.3V)
-C1,1000uF_16V,CP_Radial_D10.0mm_P5.00mm,1,Kapasitor Elko 1000uF 16V Low-ESR pada jalur 5V (Penyangga Arus WiFi/ESP-NOW TX & Tulis SD Card)
-C2,100nF_DEC,C_Disc_P5.08mm,1,Kapasitor Keramik Multilayer 100nF 50V (Filter Decoupling Frekuensi Tinggi Jalur 5V)

@@ -1,31 +1,38 @@
-# Paket Dashboard Daya Kost - versi ESP-NOW + Gateway
+# Pantau Daya Bersama — Dashboard Kost (v2.1)
 
-    node (fasum) --ESP-NOW--> master (gateway + SD) --HTTP--> server Node.js --> dashboard web
+Dashboard pemantauan daya dan ketersediaan fasilitas umum kost berbasis **Node.js 22+ (`node:sqlite`)**, **Express 4**, dan **ESP32-C3 (ESP-NOW + Gateway microSD)**. Berjalan penuh secara lokal (offline-ready, aset Chart.js 4.4.3 & IBM Plex telah di-vendor di `public/vendor/`).
 
-## 1. Server (laptop/PC)
-    cd kost-dashboard
-    npm install
-    set ADMIN_PASSWORD=passwordmu
-    set DEVICE_KEY=ganti-kunci-rahasia-ini     (harus sama dengan config.h)
-    set TZ=Asia/Jakarta
-    npm start
-Catat IP laptop (`ipconfig`), isi ke SERVER_URL di config.h. Izinkan port 3000 di Windows Firewall.
-Database baru bernama `kost.db` (data prototipe lama `data.db` tidak dipakai lagi).
+## Prasyarat
+- **Node.js** `>= 22.5.0` (menggunakan modul bawaan `node:sqlite`)
 
-## 2. Firmware (Arduino IDE, board package ESP32 versi 2.x maupun 3.x)
-1. Upload `firmware/mac_finder` ke tiap ESP32, catat MAC dari Serial Monitor.
-2. Edit `firmware/config.h`: WIFI, SERVER_URL, DEVICE_KEY, ESPNOW_CHANNEL, PMK/LMK (16 karakter), MASTER_MAC, NODE_MAC.
-3. Salin config.h yang SAMA ke `master/` dan `node_fasum/` (protocol.h juga sudah ada di keduanya, jangan diubah sepihak).
-4. Router: KUNCI channel WiFi ke angka ESPNOW_CHANNEL (bukan Auto).
-5. Upload `master/master.ino` ke master. Upload `node_fasum/node_fasum.ino` ke tiap node; ubah FASUM_ID (fasum1..fasum4) per node.
-6. Library: MFRC522 dan PZEM004Tv30 (node). Master hanya butuh library bawaan.
+## Instalasi & Menjalankan Server
+```bash
+npm install
+```
 
-## 3. Pendaftaran kartu
-Tap kartu baru di alat -> ditolak -> login dashboard: muncul "Kartu ditolak terakhir: UID ..." -> klik "Pakai UID ini", isi nama -> Simpan.
-Dalam +-1 menit daftar kartu sampai ke node otomatis.
+Atur variabel lingkungan (PowerShell) sebelum menjalankan di lingkungan produksi/sidang:
+```powershell
+$env:PORT = "3000"
+$env:DEVICE_KEY = "kunci-rahasia-sama-dengan-config-h"
+$env:ADMIN_PASSWORD = "password-admin-kuat"
+$env:SESSION_SECRET = "rahasia-sesi-acak-panjang"
+npm start
+```
+Buka `http://localhost:3000` di browser.
 
-## 4. Uji bertahap
-- Master: Serial Monitor harus menampilkan `[SD] OK`, `[WiFi] tersambung`, `[STAT] ... waktu=ok`.
-- Node: tap kartu terdaftar -> relay ON, di master muncul `[NODE 1] MULAI`, dashboard menampilkan fasum aktif.
-- Matikan router/server, pakai alat, nyalakan lagi -> data harus masuk belakangan (antrean SD).
-- Cabut listrik node saat sesi berjalan, nyalakan lagi -> sesi dilaporkan selesai (alasan restart).
+## Skrip Utilitas & Pengujian
+- **Jalankan pengujian otomatis (Tahap 1 & Tahap 2):**
+  ```bash
+  npm test
+  ```
+- **Bersihkan sesi uji coba singkat (`< 60` detik) dari `kost.db`:**
+  ```bash
+  npm run clean-sessions
+  ```
+- **Isi data simulasi realistis 4 minggu untuk demo sidang:**
+  ```bash
+  npm run seed-demo
+  # Atau tambah sesi aktif + simulasi cucian selesai (<5W):
+  node scripts/seed-demo.js --clean --active
+  ```
+  *(Setiap skrip otomatis mencadangkan database ke `kost.db.bak` sebelum mengubah data.)*

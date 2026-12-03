@@ -1,4 +1,0 @@
-(sym_lib_table
-  (version 7)
-  (lib (name "KostLib")(type "KiCad")(uri "${KIPRJMOD}/../KostLib.kicad_sym")(options "")(descr "Symbol Library Kost Dashboard v2"))
-)
