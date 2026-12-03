@@ -1,0 +1,14 @@
+﻿node_modules/
+**/node_modules/
+.impeccable/
+.taste-skill/
+graphify-out/
+PRODUCT.md
+*.db-shm
+*.db-wal
+*.bak
+*.bak-*
+__pycache__/
+.DS_Store
+Thumbs.db
+*.zip
